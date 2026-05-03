@@ -9,6 +9,22 @@ Companion to [`architecture-map.md`](./architecture-map.md) (analysis) and [`CLA
 
 ---
 
+## Critical (security or data-loss risk)
+
+### C1. Verify integrity of downloaded update zip · M
+[`ApplicationUpdater`](../../Daybreak.Core/Services/Updater/ApplicationUpdater.cs) downloads the release zip from GitHub and hands it straight to [`Daybreak.Installer/Program.cs`](../../Daybreak.Installer/Program.cs) for extraction. Transport is HTTPS, but the zip itself is never checked: no SHA-256, no signature, no known-good list. A compromised GitHub release, a registry hijack, or — within the threat model — a misconfigured proxy that intercepts updates can land arbitrary DLLs on every Daybreak install on the next update cycle.
+**Suggested approach:** publish a signed `manifest.json` alongside each release containing per-asset SHA-256s. Updater downloads the manifest first, verifies its signature against a public key embedded in the launcher, then downloads the zip and matches its hash before handoff to the installer. Cheaper interim: just publish `.sha256` sidecar files and refuse to extract if hashes don't match.
+**Risk addressed:** silent code injection across the entire user base via a single compromised release.
+
+### C2. Add release artifact signing + checksum publication · M
+Companion to C1. CD pipeline ([`.github/workflows/cd-template.yml`](../../.github/workflows/cd-template.yml)) zips and publishes via `Xotl/cool-github-releases@v1.1.10` and `gh release` with no Authenticode signing on `Daybreak.exe` / `Daybreak.Installer.exe` and no SHA-256 sidecars. Even without C1 in place, signed binaries + checksums let users verify manually.
+**First step:** add a signing step to the CD template (Azure Trusted Signing or self-signed with a clear policy), and emit `.sha256` for every published asset.
+
+### C3. Replace bare catch in installer extraction loop · S
+[`Daybreak.Installer/Program.cs:209`](../../Daybreak.Installer/Program.cs) wraps the entire extraction loop in a bare `catch {}`. A failing extraction (disk full, locked file, permission denied) is silently swallowed, the temp zip is deleted at line 214, and the launcher is restarted with a half-extracted (and likely broken) install. Replace with a typed catch + structured logging + an explicit "extraction failed, leaving install untouched" exit path.
+
+---
+
 ## Quick wins (do these first)
 
 ### Q1. Delete the dead WebSocket scaffolding · S
@@ -28,6 +44,12 @@ Confirmed: zero concrete subclasses, both extension methods are no-op stubs, no 
 The biggest *operational* risk in the repo. Vendored `gwca.dll` (335 KB, x86 PE32, v4.1.1) is consumed at compile time (PE export reading) and runtime (P/Invoke), with no documented rebuild process. A header refresh that forgets the binary will compile fine and crash inside GW.
 First step: add a section to README explaining which upstream commit, build flags, and toolchain produced the current `gwca.dll`, then capture as [ADR-0001](#adr-template) (see template below).
 **Risk addressed:** binary/header version drift; bus factor.
+
+### Q4b. Remove orphaned `mark-issues-merged.yml` reference · S
+[`Daybreak.slnx`](../../Daybreak.slnx) Solution Items folder lists `mark-issues-merged.yml`, but no such file exists in `.github/workflows/` or anywhere else in the repo. Dead config — confuses contributors who try to find the workflow.
+
+### Q4c. Pin GitHub Actions by SHA, not tag · S
+All workflows use floating tags (`actions/checkout@v6`, `setup-dotnet@v5`, `Xotl/cool-github-releases@v1.1.10`). A compromised maintainer account on any of these can ship malicious code through the next workflow run. Replace `@v6` with `@<sha>` for every third-party action; let dependabot keep the SHAs current. `Xotl/cool-github-releases` deserves special scrutiny — small, single-maintainer action used in the release path.
 
 ### Q5. Replace empty catches with logged catches · S
 - [`SecretManager.cs:30`](../../Daybreak.Core/Configuration/SecretManager.cs) — bare `catch {}` returns empty JSON on any secret-loading exception.
@@ -66,6 +88,16 @@ No allow-list, signature check, or content hashing today. [`PluginsService`](../
 
 **Approach:** maintain a manifest (`Daybreak.Core/Services/Plugins/PluginManifest.json`) mapping plugin names → expected SHA-256 hash + optional Authenticode publisher. Check hash before `Activator.CreateInstance`. This is a useful interim step before doing the full ALC isolation in H3.
 **Risk addressed:** path-injection attack; tampered plugin DLL.
+
+### H4b. Add NativeAOT publish to CI, not just Debug build · M
+[`.github/workflows/ci.yaml`](../../.github/workflows/ci.yaml) builds in Debug only. NativeAOT trim/AOT failures (the kind that bite the two x86 NativeAOT projects, `Daybreak.API` and `Daybreak.Injector`) only surface during `dotnet publish -c Release /p:PublishAot=true`, which today first runs in CD. That means an AOT-breaking change merges, sits in master, and the bug appears at release time — far from the PR that caused it. Add a separate CI job that runs the AOT publish for both x86 projects.
+**Risk addressed:** AOT regressions discovered at release rather than at PR time.
+
+### H4c. Installer rollback + IPC handshake on launcher→installer handoff · L
+Two coupled gaps:
+- **No rollback:** [`Daybreak.Installer/Program.cs`](../../Daybreak.Installer/Program.cs) extracts file-by-file in place. A crash mid-extraction leaves files 1..N from the new version mixed with files N+1..end from the old version. There's no atomic-move-into-place, no backup folder, no recovery path on next launch.
+- **No handshake:** [`ApplicationUpdater.LaunchExtractor`](../../Daybreak.Core/Services/Updater/ApplicationUpdater.cs) spawns the installer and exits. Power loss between exit and installer start = launcher gone, installer never ran, user is bricked.
+**Suggested approach:** extract to `Daybreak.update.staging/`, then atomically rename old → `Daybreak.update.backup/` and staging → install dir. On next start, if `Daybreak.update.staging/` exists, the previous run died — either resume or roll back from `.backup/`. Pair with a named mutex / file marker so the new launcher can detect "I am post-update" reliably (today the registry flag [`LauncherUpdating`](../../Daybreak.Core/Services/Updater/ApplicationUpdater.cs) is set before the installer runs, and not cleared on installer crash — meaning post-update actions silently re-run on every subsequent launch).
 
 ### H5. Build out `Daybreak.Tests` from 2.0% toward useful coverage · L
 12 test files vs. 588 production .cs. The existing tests cover models (Item, Quest, Rune, Material) and two helper services. Zero coverage on injection, API, plugin, updater, UI bindings.
@@ -109,6 +141,18 @@ Both `Daybreak.Core/Services/` and `Daybreak.Shared/Services/` have ~38 sub-doma
 `CppHeaderParser.cs` (regex-based AST), `MsvcDemangler.cs` (~498 lines), `PeExportReader.cs` (PE32 walker) all hand-rolled. They work, but each is a single point of failure when GWCA upstream changes shape.
 **Approach:** at least add comprehensive header comments documenting supported syntax + known limits, and a unit-test harness with frozen input → expected output. Consider a longer-term migration to `libclang` bindings if the parser starts breaking on header refreshes.
 
+### M8. Handle GitHub API rate-limit headers in updater + version check · S
+[`GithubClient`](../../Daybreak.Core/Services/Github/GithubClient.cs) does not check `X-RateLimit-Remaining` / `X-RateLimit-Reset`. Unauthenticated GitHub API allows 60 req/hr per IP. The updater polls every 15 minutes (4/hr) which is well under the limit on its own, but multiple GitHub-touching services (`GithubClient` for releases, executable manager, dependency resolver, …) share the budget. When the limit is hit, calls return 403 silently and the updater stops — no retry, no warning. Add explicit 403 detection + back-off until `X-RateLimit-Reset`.
+
+### M9. Linux: cross-platform service Linux gating · M
+[`ReShadeService`](../../Daybreak.Core/Services/ReShade/ReShadeService.cs) and the Windows-side bits of `UModService` make assumptions that don't hold under Wine (copying `.exe` launchers, registry writes, looking for Windows paths). On Linux they appear to silently no-op. Either:
+(a) add Linux-specific implementations that work through the Wine prefix, or
+(b) gate the UI so users see "ReShade unavailable on Linux (issue #NNNN)" instead of "ReShade installed but doing nothing."
+Pair with fixing [`DXVKService.IsInstalled`](../../Daybreak.Core/Services/DXVK/DXVKService.cs)'s silent failure when `x32/` or `x64/` directory is missing.
+
+### M10. Centralize Wine path conversion · S
+`ToWinePath()` and `WinePathToLinuxPath()` are defined in both `PathUtils` and duplicated inside [`Daybreak.Linux/Services/ApplicationLauncher/GuildWarsProcessFinder.cs`](../../Daybreak.Linux/Services/ApplicationLauncher/GuildWarsProcessFinder.cs). Pick one, delete the other.
+
 ---
 
 ## Low-priority polish
@@ -125,6 +169,12 @@ Many service methods accept `CancellationToken` but a spot-check shows some don'
 ### L4. Centralize `appsettings` embedding · S
 Each NativeAOT project re-declares `<EmbeddedResource Include="Configuration\appsettings.*.json" />`. Move to `Directory.Build.props` so new AOT projects get it for free.
 
+### L5. Add global `permissions:` block to GitHub workflows · S
+Most workflows don't declare a top-level `permissions:` block, so they inherit the repo default — typically broader than necessary. Add `permissions: { contents: read }` at the top of each, and override per-job for the few that need `contents: write` or `security-events: write`.
+
+### L6. Bump CI artifact retention · S
+[`.github/workflows/cd-template.yml`](../../.github/workflows/cd-template.yml) keeps intermediate build artifacts for 1 day. Bump to 7 days so you have an audit trail when investigating a release-time bug.
+
 ---
 
 ## Suggested ADRs to capture
@@ -136,6 +186,8 @@ These are decisions worth writing down because they aren't obvious from the code
 3. **ADR-0003 — Why `Daybreak.API/Interop/GWCA.cs` is auto-generated.** Document the generator pipeline (PE export read → MSVC demangle → header parse → emit), the `[GWCAEquivalent]` attribute contract, and the rule "never edit `GWCA.cs` directly."
 4. **ADR-0004 — Why the launcher polls for the API port instead of using the stub return value as the only mechanism.** Document that the poll is the *attach to existing* path, not the *launch* path.
 5. **ADR-0005 — Plugin trust model.** Once a plugin trust model is chosen (signature? manifest? hash list?), capture as ADR. Currently there is none — that's also a recordable decision.
+6. **ADR-0006 — Update integrity model.** Companion to C1 / C2. Document the chosen verification approach (signed manifest? sidecar SHA? Authenticode-only?), the public key distribution, and the failure-mode policy ("if verification fails, refuse to extract" vs. "warn but proceed"). Without this written down, the implementation will quietly drift toward "best-effort."
+7. **ADR-0007 — Linux feature parity policy.** Document which Daybreak features are expected to work under Wine and which are Windows-only. Today the boundary is implicit and several services silently no-op on Linux (ReShade, parts of UMod, registry-based DirectSong setup). A written policy prevents the current "partial silence" mode and gives the UI a place to surface "Windows only" labels.
 
 When you're ready, [`docs/adr/`](../adr/) (TBD — create when first ADR is written) is the conventional location.
 

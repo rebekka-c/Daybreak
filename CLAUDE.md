@@ -38,6 +38,16 @@ For deeper structural understanding, see [`docs/onboarding/`](docs/onboarding/RE
 - **`Daybreak.API/Interop/Frame.cs` hardcodes GW memory layout** (`Size = 0x1AC`, explicit `[FieldOffset]`s, bit-flag checks `& 0x4`, `& 0x200`). Magic numbers are unavoidable here, but a GW client update can break them silently.
 - **Empty catches in [`SecretManager.cs:30`](Daybreak.Core/Configuration/SecretManager.cs) and [`ApiScanningService.cs:165`](Daybreak.Core/Services/Api/ApiScanningService.cs)** mask config + network errors. Be aware when debugging.
 - **`Daybreak.Tests` covers ~2% of the codebase.** Before non-trivial refactors in `Daybreak.API` or `Daybreak.Core/Services`, add at least smoke-level coverage for the contract you're touching.
+- **The update pipeline has no integrity check.** [`ApplicationUpdater`](Daybreak.Core/Services/Updater/ApplicationUpdater.cs) downloads a release zip from GitHub over TLS but never verifies a signature or SHA-256. [`Daybreak.Installer/Program.cs:209`](Daybreak.Installer/Program.cs) wraps the extraction loop in a bare `catch {}`, with no rollback on partial extraction. The launcher→installer handoff has no IPC handshake — launcher spawns the installer and exits; a crash between phases bricks the install. CI also doesn't sign release artifacts or publish checksums.
+- **`Daybreak.Installer` is two files but load-bearing.** [`Program.cs`](Daybreak.Installer/Program.cs) is the entire post-update extraction + post-install launcher restart. Don't delete it.
+
+### Linux-specific gotchas
+
+- **Wine prefix lives in `WinePrefix/`** and must be initialized via `wineboot --init` with `d3d9` set to `native,builtin` — [`SetupWinePrefixAction`](Daybreak.Linux/Services/Startup/Actions/SetupWinePrefixAction.cs) flags this on startup if missing.
+- **PID translation:** Linux PIDs ≠ Wine PIDs. [`WinePidMapper`](Daybreak.Linux/Services/Wine/WinePidMapper.cs) bridges them via `/proc/<pid>/cmdline` scan + `winedbg --command "info proc"`. If mapping fails, `Process.GetProcessById` will crash later — a common silent-failure path on Linux.
+- **UI is forced to X11.** [`Daybreak.Wayland.sh`](Daybreak.Linux/Daybreak.Wayland.sh) sets `GDK_BACKEND=x11`. Photino + WebKitGTK don't natively support Wayland — see [issue #1463](https://github.com/gwdevhub/Daybreak/issues/1463).
+- **ReShade and UMod almost certainly don't work on Linux** — neither service has a Linux-specific path. Mod paths get converted to Wine `Z:\` drive paths in [`Daybreak.Linux/Services/UMod/ModPathResolver.cs`](Daybreak.Linux/Services/UMod/ModPathResolver.cs), but the Windows-side service code makes assumptions (e.g., copying `.exe` launchers, registry writes) that fail silently in Wine.
+- **`DXVKService.IsInstalled`** ([`Daybreak.Core/Services/DXVK/DXVKService.cs`](Daybreak.Core/Services/DXVK/DXVKService.cs)) checks for `x32/` and `x64/` subdirectories — created by the Linux installer but not on Windows. Mismatched directory shape causes silent "DXVK disabled" with no diagnostic.
 
 ## House-style conventions
 
