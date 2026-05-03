@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Daybreak — repo-scan asset audit</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-soft: #161b22;
+    --bg-card: #1b232c;
+    --border: #2a3340;
+    --text: #e6edf3;
+    --text-dim: #9aa6b2;
+    --text-faint: #6e7781;
+    --accent: #5eb1ef;
+    --core: #2ea043;
+    --extract: #d29922;
+    --rebuild: #db6d28;
+    --deprecate: #b62324;
+    --vendored: #8957e5;
+    --binary: #f05133;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    padding: 28px 36px 18px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #131923, var(--bg));
+  }
+  header h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: .2px; }
+  header .meta { color: var(--text-dim); font-size: 13px; }
+  main { padding: 24px 36px 80px; max-width: 1200px; margin: 0 auto; }
+  h2 { margin: 36px 0 14px; font-size: 17px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  h3 { margin: 20px 0 8px; font-size: 14px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .8px; }
+
+  .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  .stat {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    padding: 14px 16px;
+    border-radius: 8px;
+  }
+  .stat .num { font-size: 22px; font-weight: 600; color: var(--accent); }
+  .stat .label { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: #1f2731; font-weight: 600; font-size: 12px; text-transform: uppercase; color: var(--text-dim); letter-spacing: .6px; }
+  tr:last-child td { border-bottom: none; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    color: #fff;
+  }
+  .pill.core      { background: var(--core); }
+  .pill.extract   { background: var(--extract); color: #1a1408; }
+  .pill.rebuild   { background: var(--rebuild); }
+  .pill.deprecate { background: var(--deprecate); }
+  .pill.vendored  { background: var(--vendored); }
+  .pill.binary    { background: var(--binary); }
+  .pill.muted     { background: #30363d; color: var(--text-dim); }
+
+  .risk {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--rebuild);
+    padding: 12px 16px;
+    border-radius: 6px;
+    margin: 10px 0;
+  }
+  .risk.high { border-left-color: var(--deprecate); }
+  .risk.med  { border-left-color: var(--extract); }
+  .risk.low  { border-left-color: var(--core); }
+  .risk h4 { margin: 0 0 4px; font-size: 13px; }
+  .risk p  { margin: 4px 0 0; color: var(--text-dim); font-size: 13px; }
+
+  code, .mono { font-family: "JetBrains Mono", Consolas, "Courier New", monospace; font-size: 12px; color: #d2dae3; }
+  .footer { color: var(--text-faint); font-size: 12px; margin-top: 40px; text-align: center; }
+  details { margin: 6px 0; }
+  summary { cursor: pointer; color: var(--accent); }
+  summary:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Daybreak — repo-scan asset audit</h1>
+  <div class="meta">
+    Scanned <code>D:\Development\Personal\Daybreak\.claude\worktrees\intelligent-hertz-936fb3</code>
+    &nbsp;•&nbsp; depth <code>standard</code> &nbsp;•&nbsp; 2026-05-03
+  </div>
+</header>
+
+<main>
+
+<h2>Summary</h2>
+<div class="summary-grid">
+  <div class="stat"><div class="num">~1000</div><div class="label">Tracked files (post-gitignore)</div></div>
+  <div class="stat"><div class="num">665</div><div class="label">C# source files</div></div>
+  <div class="stat"><div class="num">92</div><div class="label">Razor (Blazor) components</div></div>
+  <div class="stat"><div class="num">79</div><div class="label">C/C++ headers (vendored)</div></div>
+  <div class="stat"><div class="num">9</div><div class="label">.NET projects</div></div>
+  <div class="stat"><div class="num">1</div><div class="label">Vendored binary (gwca.dll)</div></div>
+  <div class="stat"><div class="num">1</div><div class="label">Git submodule (Daybreak.wiki)</div></div>
+  <div class="stat"><div class="num">2.0%</div><div class="label">Test-to-production .cs ratio</div></div>
+</div>
+
+<h3>Headline findings</h3>
+<ul>
+  <li><strong>One vendored tree confirmed</strong> (<code>Dependencies/GWCA/</code>) — no other third-party source hidden under <code>Daybreak.API/Interop/</code> or elsewhere.</li>
+  <li><strong>Pre-built x86 binary committed:</strong> <code>gwca.dll</code> (335 KB, Intel i386 PE32) plus <code>gwca.lib</code> + <code>gwca.exp</code> live under <code>Dependencies/GWCA/</code> and are copied into <code>Daybreak.API</code> at build (referenced via <code>&lt;None Include&gt;</code> in <code>Daybreak.API.csproj</code>). This is intentional but unusual — there is no CI step to rebuild from upstream GWCA C++ sources.</li>
+  <li><strong>GWCA version: 4.1.1</strong> (from <code>Dependencies/GWCA/Include/GWCA/GWCAVersion.h</code>: MAJOR=4 MINOR=1 PATCH=1). Recently refreshed (commit <code>b7d58f5 Update GWCA</code>).</li>
+  <li><strong>Two confirmed dead-weight files in the vendored tree:</strong>
+    <ul>
+      <li><code>Dependencies/GWCA/Include/GWCA/Constants/UIMessages.h.bak</code> — stale backup.</li>
+      <li><code>Dependencies/GWCA/Include/GWCA/GWCAVersion.h.in</code> — CMake template that's pointless when GWCA is consumed pre-built (only the generated <code>.h</code> matters).</li>
+    </ul>
+  </li>
+  <li><strong>Build-artifact hygiene is clean:</strong> <code>.gitignore</code> covers <code>bin/</code>, <code>obj/</code>, <code>Debug/</code>, <code>Release/</code>, <code>x64/</code>, <code>x86/</code>, <code>.vs/</code>, etc. No committed <code>bin/</code> or <code>obj/</code> trees found in the worktree.</li>
+  <li><strong>Test coverage is dangerously thin:</strong> 12 test files cover 588 production <code>.cs</code> files (~2.0%). Most tests are model classes (Item/Quest/Rune), not the injection or service layers.</li>
+  <li><strong>Service-folder mirroring:</strong> <code>Daybreak.Core/Services/</code> and <code>Daybreak.Shared/Services/</code> have ~38 near-identical subfolder names (Api, ApplicationLauncher, BuildTemplates, Mods, Plugins, ReShade, Updater, …). Standard "interface-in-Shared / impl-in-Core" pattern, but the surface is wide enough to be a maintenance signal.</li>
+  <li><strong>Plugin system is real and externally consumable:</strong> <code>Examples/Plugins/SimplePlugin/</code> shows a full plugin contract (Configuration, Options, Services, Themes). Not a toy — Daybreak hosts third-party plugins.</li>
+</ul>
+
+<h2>Per-project verdicts</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Project</th>
+      <th class="num">Files</th>
+      <th>Platform</th>
+      <th>Verdict</th>
+      <th>Why</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>Daybreak.Core</code></td>
+      <td class="num">431</td>
+      <td>x64, .NET 10-windows</td>
+      <td><span class="pill core">Core Asset</span></td>
+      <td>Heart of the launcher: Blazor UI + 38 service domains. Refactor in place; do not rewrite. Coverage gap is the main risk.</td>
+    </tr>
+    <tr>
+      <td><code>Daybreak.Shared</code></td>
+      <td class="num">295</td>
+      <td>x64</td>
+      <td><span class="pill core">Core Asset</span></td>
+      <td>Models, contracts, interfaces consumed by every other project. Watch for leakage: anything platform-specific drifting in here is a smell.</td>
+    </tr>
+    <tr>
+      <td><code>Daybreak.API</code></td>
+      <td class="num">71</td>
+      <td><strong>x86</strong>, NativeAOT, Library</td>
+      <td><span class="pill core">Core Asset</span> <span class="pill binary">x86 NativeAOT</span></td>
+      <td>The DLL injected into Guild Wars. Out-of-process Kestrel + REST/WebSocket + GWCA interop. NativeAOT + x86 means severe constraints on reflection, generics, dynamic code — refactor with care.</td>
+    </tr>
+    <tr>
+      <td><code>Daybreak.Injector</code></td>
+      <td class="num">7</td>
+      <td><strong>x86</strong>, NativeAOT, Exe</td>
+      <td><span class="pill core">Core Asset</span> <span class="pill binary">x86 NativeAOT</span></td>
+      <td>Tiny, focused: spawns GW.exe, injects <code>Daybreak.API.dll</code>. 7 files, all named for their job. Stable; touch only if injection changes.</td>
+    </tr>
+    <tr>
+      <td><code>Daybreak.Windows</code></td>
+      <td class="num">26</td>
+      <td>x64, .NET 10-windows</td>
+      <td><span class="pill core">Core Asset</span></td>
+      <td>Win shell: WebView2 host, MSAL auth. Thin — most logic lives in Core.</td>
+    </tr>
+    <tr>
+      <td><code>Daybreak.Linux</code></td>
+      <td class="num">28</td>
+      <td>x64, Photino + Wine</td>
+      <td><span class="pill core">Core Asset</span></td>
+      <td>Linux shell via Photino.Blazor + Wine integration (DXVK, UMod, ReShade glue lives in Core). <code>Daybreak.Wayland.sh</code> for Wayland launch.</td>
+    </tr>
+    <tr>
+      <td><code>Daybreak.Generators</code></td>
+      <td class="num">6</td>
+      <td>AnyCPU, source generator</td>
+      <td><span class="pill extract">Extract & Document</span></td>
+      <td>Hand-rolled C++ header parser + MSVC demangler + PE export reader → generates GWCA bindings. Highly specialized, no docs. Single point of failure when GWCA changes shape; investigate whether <code>SyntaxNode</code>-style libraries could replace <code>CppHeaderParser.cs</code>.</td>
+    </tr>
+    <tr>
+      <td><code>Daybreak.Installer</code></td>
+      <td class="num">2</td>
+      <td>x64</td>
+      <td><span class="pill extract">Extract & Document</span></td>
+      <td>Just <code>Program.cs</code> + <code>.csproj</code>. Either it's deceptively important or trivial — needs a one-paragraph note in the README/CLAUDE.md before someone deletes it by mistake.</td>
+    </tr>
+    <tr>
+      <td><code>Daybreak.Tests</code></td>
+      <td class="num">13</td>
+      <td>x64, MSTest</td>
+      <td><span class="pill rebuild">Rebuild</span></td>
+      <td>2.0% coverage and tests only the model layer (Item, Quest, Rune, Material) plus 2 service tests. The injection, API, plugin, and UI layers are entirely untested. Don't delete — expand to integration tests for at least the API surface and BuildTemplateManager.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Vendored / third-party inventory</h2>
+<table>
+  <thead>
+    <tr><th>Asset</th><th>Type</th><th>Version</th><th>Verdict</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>Dependencies/GWCA/Include/</code></td>
+      <td><span class="pill vendored">Vendored C++ headers</span></td>
+      <td>4.1.1</td>
+      <td><span class="pill core">Keep</span></td>
+      <td>79 headers across Constants/, GameContainers/, GameEntities/, Managers/, Packets/, Utilities/. Consumed by <code>Daybreak.Generators</code> to produce C# bindings. Update flow appears manual (<code>git log --grep "Update GWCA"</code> shows occasional refresh commits).</td>
+    </tr>
+    <tr>
+      <td><code>Dependencies/GWCA/gwca.dll</code></td>
+      <td><span class="pill binary">Binary</span></td>
+      <td>matches 4.1.1</td>
+      <td><span class="pill extract">Document the source-of-truth</span></td>
+      <td>335 KB Intel i386 PE32 DLL. Copied into <code>Daybreak.API</code> output via <code>&lt;None Include&gt;</code> in csproj. <strong>Open question for refactor:</strong> where do you rebuild this from? README does not specify. CI does not rebuild it. If upstream GWCA changes layout, who recompiles? This needs documenting before a future "Update GWCA" PR introduces a binary↔header version mismatch.</td>
+    </tr>
+    <tr>
+      <td><code>Dependencies/GWCA/gwca.lib</code></td>
+      <td><span class="pill binary">Binary</span></td>
+      <td>matches 4.1.1</td>
+      <td><span class="pill core">Keep</span></td>
+      <td>232 KB import library, partner of the DLL.</td>
+    </tr>
+    <tr>
+      <td><code>UIMessages.h.bak</code></td>
+      <td><span class="pill muted">Stray backup</span></td>
+      <td>—</td>
+      <td><span class="pill deprecate">Delete</span></td>
+      <td>Should not be committed. Safe one-line cleanup.</td>
+    </tr>
+    <tr>
+      <td><code>GWCAVersion.h.in</code></td>
+      <td><span class="pill muted">CMake template</span></td>
+      <td>—</td>
+      <td><span class="pill deprecate">Delete</span></td>
+      <td>Configure-time template — meaningless when GWCA is consumed as a pre-built binary. The generated <code>GWCAVersion.h</code> is what matters.</td>
+    </tr>
+    <tr>
+      <td><code>Daybreak.wiki/</code></td>
+      <td>Git submodule</td>
+      <td>(uninitialized)</td>
+      <td><span class="pill core">Keep</span></td>
+      <td>Points to <code>https://github.com/gwdevhub/Daybreak.wiki.git</code>. Not initialized in this worktree (<code>.gitmodules</code> only). User-facing docs live there, not in-repo.</td>
+    </tr>
+    <tr>
+      <td>NuGet packages</td>
+      <td>Centrally managed</td>
+      <td>see <code>Directory.Packages.props</code></td>
+      <td><span class="pill core">Keep</span></td>
+      <td>Notable: <strong>MinHook.NET</strong> (function hooking inside GW process), <strong>Photino.Blazor</strong> (Linux UI host), <strong>MemoryPack</strong> (binary serialization across the injection boundary), <strong>PeNet</strong> (PE inspection), <strong>MegaApiClient</strong> (MEGA cloud — likely mod distribution), <strong>Plumsy</strong> (plugin loader), <strong>FluentUI Blazor</strong>, <strong>Serilog + OpenTelemetry</strong>. Versions look current.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>Structural risks &amp; dead weight</h2>
+
+<div class="risk high">
+  <h4>HIGH — Test coverage is structurally inadequate (2.0%)</h4>
+  <p>12 test files vs. 588 production <code>.cs</code> files. The injection pipeline, REST/WebSocket API surface, plugin loader, and update flow have zero automated coverage. Refactoring without tests is high-risk on a launcher that injects into a live game process. <em>Recommendation: before any non-trivial refactor in <code>Daybreak.API</code> or <code>Daybreak.Core/Services</code>, add at least smoke tests for the contract.</em></p>
+</div>
+
+<div class="risk high">
+  <h4>HIGH — gwca.dll has no documented build provenance</h4>
+  <p>The DLL is committed and consumed at build time, but README, CI, and Scripts/ contain no instructions to rebuild it from upstream <code>https://github.com/gwdevhub/GWCA</code>. A header/binary version mismatch (e.g., headers updated, DLL forgotten) would compile fine and crash at runtime inside GW. <em>Recommendation: add a short "Updating GWCA" section to README documenting the rebuild process, or add a CI job that rebuilds from a pinned GWCA commit.</em></p>
+</div>
+
+<div class="risk med">
+  <h4>MEDIUM — Service-folder mirroring across Core / Shared (38 folders each)</h4>
+  <p>The "interface in <code>Shared</code>, implementation in <code>Core</code>" split is idiomatic, but the duplication is wide enough that adding a service requires touching two projects and remembering both halves. Consider whether some service families (e.g., pure data-only ones) could collapse into <code>Shared</code> alone.</p>
+</div>
+
+<div class="risk med">
+  <h4>MEDIUM — Hand-rolled C++ header parser in Daybreak.Generators</h4>
+  <p><code>CppHeaderParser.cs</code> + <code>MsvcDemangler.cs</code> are non-trivial bespoke parsers. They work today, but every GWCA upstream change risks breaking them silently. Worth a comment block at the top of each describing supported syntax + known limits, and a comparison note vs. <code>Microsoft.CodeAnalysis</code> / Tree-sitter / <code>libclang</code> bindings.</p>
+</div>
+
+<div class="risk med">
+  <h4>MEDIUM — Large model files (&gt;30 KB)</h4>
+  <p><code>Daybreak.Shared/Models/Guildwars/{Map,Npc,Quest,Rune,Skill,ItemUpgrade}.cs</code> are oversized — likely giant enums of game data. Acceptable if generated, painful if hand-maintained. Worth checking whether they should be moved into <code>Daybreak.Generators</code> output instead of being hand-edited.</p>
+</div>
+
+<div class="risk med">
+  <h4>MEDIUM — Daybreak.API/Interop/GWCA.cs is the single largest source file</h4>
+  <p>If it's the auto-generated GWCA bindings file, that's fine. If it's hand-written, it's a god-class candidate. <em>Step 2 (codebase-analyzer) should confirm which.</em></p>
+</div>
+
+<div class="risk low">
+  <h4>LOW — Two stale files in the vendored tree</h4>
+  <p><code>UIMessages.h.bak</code> and <code>GWCAVersion.h.in</code> can be deleted with no consequence. Safe one-commit cleanup.</p>
+</div>
+
+<div class="risk low">
+  <h4>LOW — Daybreak.Installer is a 2-file project</h4>
+  <p>Just <code>Program.cs</code> + <code>.csproj</code>. Either deceptively important (e.g., bootstrap installer) or vestigial. Worth a one-line comment in the csproj or a note in CLAUDE.md so its purpose is unambiguous.</p>
+</div>
+
+<h2>File-extension breakdown</h2>
+<table>
+  <thead><tr><th>Extension</th><th class="num">Count</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td><code>.cs</code></td><td class="num">665</td><td>Project source.</td></tr>
+    <tr><td><code>.razor</code></td><td class="num">92</td><td>Blazor UI components, all under <code>Daybreak.Core/Views/</code>.</td></tr>
+    <tr><td><code>.h</code></td><td class="num">79</td><td>All vendored under <code>Dependencies/GWCA/Include/</code>.</td></tr>
+    <tr><td><code>.css</code></td><td class="num">59</td><td>Component styles for Blazor + FluentUI overrides.</td></tr>
+    <tr><td><code>.png</code></td><td class="num">37</td><td>UI assets.</td></tr>
+    <tr><td><code>.json</code></td><td class="num">10</td><td>appsettings, configs, manifests.</td></tr>
+    <tr><td><code>.csproj</code></td><td class="num">10</td><td>9 projects + 1 example plugin csproj.</td></tr>
+    <tr><td><code>.yml / .yaml</code></td><td class="num">13</td><td>GitHub Actions workflows + dependabot.</td></tr>
+    <tr><td><code>.ps1</code></td><td class="num">6</td><td>Build / version scripts under <code>Scripts/</code>.</td></tr>
+    <tr><td><code>.dll</code></td><td class="num">1</td><td><code>gwca.dll</code> — see binary findings above.</td></tr>
+    <tr><td><code>.lib</code></td><td class="num">1</td><td><code>gwca.lib</code>.</td></tr>
+    <tr><td><code>.bak</code></td><td class="num">1</td><td>Stray backup, delete.</td></tr>
+  </tbody>
+</table>
+
+<h2>Tooling observed</h2>
+<ul>
+  <li><strong>Solution format:</strong> <code>.slnx</code> (XML solution, modern format).</li>
+  <li><strong>Centralized package versions:</strong> <code>Directory.Packages.props</code> with <code>ManagePackageVersionsCentrally=true</code>.</li>
+  <li><strong>Shared MSBuild props:</strong> <code>Directory.Build.props</code> defines <code>$(TargetFrameworkVersionWindows)</code>.</li>
+  <li><strong>CI/CD:</strong> 4 GitHub Actions workflows (<code>cd.yaml</code>, <code>ci.yaml</code>, <code>codeql-analysis.yml</code>, <code>version_check.yaml</code>) + dependabot.</li>
+  <li><strong>Code style:</strong> <code>.editorconfig</code> at root (7 KB — substantive ruleset).</li>
+  <li><strong>NativeAOT publish:</strong> two projects (<code>Daybreak.API</code>, <code>Daybreak.Injector</code>) target x86 + NativeAOT with <code>StripSymbols</code>, <code>InvariantGlobalization</code>, <code>PublishAot=true</code>.</li>
+  <li><strong>NuGet config:</strong> <code>nuget.config</code> at root (only 388 bytes — likely just the standard nuget.org source).</li>
+</ul>
+
+<div class="footer">
+  Generated by repo-scan (standard depth) — see <code>docs/onboarding/architecture-map.md</code> for module + data-flow analysis (Step 2).
+</div>
+
+</main>
+</body>
+</html>
